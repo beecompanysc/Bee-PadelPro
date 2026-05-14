@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bee-PadelPro — Sistema de Gestion para Entrenadores de Pádel</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  :root{--bg:#0d1117;--bg-raised:#151b23;--card:#1c2333;--card-hover:#242d3d;--border:#2a3444;--fg:#e6edf3;--fg-muted:#7d8a9a;--accent:#00c9a7;--accent-glow:rgba(0,201,167,0.12);--warn:#f0b429;--danger:#f85149;--success:#3fb950;--info:#58a6ff;--court:#1a6b4a;--court-dark:#0f4a32}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;overflow-x:hidden}
+  h1,h2,h3,h4,h5{font-family:'Space Grotesk',sans-serif}
+  .bg-atmo{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 700px 500px at 5% 10%,rgba(0,201,167,0.05),transparent),radial-gradient(ellipse 500px 400px at 95% 90%,rgba(240,180,41,0.04),transparent),radial-gradient(ellipse 400px 300px at 50% 50%,rgba(26,107,74,0.06),transparent)}
+  ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:260px;background:var(--bg-raised);border-right:1px solid var(--border);z-index:50;transition:transform .3s}
+  .sb-link{display:flex;align-items:center;gap:12px;padding:12px 20px;margin:2px 12px;border-radius:10px;cursor:pointer;color:var(--fg-muted);font-size:14px;font-weight:500;transition:all .2s;user-select:none}
+  .sb-link:hover{color:var(--fg);background:var(--card)}
+  .sb-link.active{color:var(--accent);background:var(--accent-glow);box-shadow:inset 3px 0 0 var(--accent)}
+  .sb-link i{width:20px;text-align:center;font-size:15px}
+  .main{margin-left:260px;padding:32px;position:relative;z-index:1;min-height:100vh}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;transition:border-color .25s}
+  .card:hover{border-color:rgba(0,201,167,0.2)}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 24px;position:relative;overflow:hidden;transition:all .3s}
+  .stat:hover{transform:translateY(-2px);border-color:rgba(0,201,167,0.3)}
+  .stat::after{content:'';position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 14px 0 80px;opacity:.07;transition:opacity .3s}
+  .stat:hover::after{opacity:.14}
+  .stat.teal::after{background:var(--accent)}.stat.green::after{background:var(--success)}.stat.yellow::after{background:var(--warn)}.stat.red::after{background:var(--danger)}.stat.blue::after{background:var(--info)}
+  .btn-p{background:var(--accent);color:#0d1117;font-weight:700;padding:10px 22px;border-radius:10px;border:none;cursor:pointer;font-size:14px;font-family:'DM Sans',sans-serif;transition:all .2s;display:inline-flex;align-items:center;gap:8px}
+  .btn-p:hover{filter:brightness(1.15);transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,201,167,0.35)}
+  .btn-p:disabled{opacity:0.6;cursor:not-allowed;transform:none;filter:none}
+  .btn-s{background:var(--card);color:var(--fg);font-weight:500;padding:10px 22px;border-radius:10px;border:1px solid var(--border);cursor:pointer;font-size:14px;font-family:'DM Sans',sans-serif;transition:all .2s;display:inline-flex;align-items:center;gap:8px}
+  .btn-s:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-d{background:rgba(248,81,73,0.1);color:var(--danger);font-weight:500;padding:10px 22px;border-radius:10px;border:1px solid rgba(248,81,73,0.2);cursor:pointer;font-size:14px;font-family:'DM Sans',sans-serif;transition:all .2s;display:inline-flex;align-items:center;gap:8px}
+  .btn-d:hover{background:rgba(248,81,73,0.2)}
+  .btn-sm{padding:7px 14px;font-size:13px;border-radius:8px}
+  .inp{width:100%;padding:10px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--fg);font-size:14px;font-family:'DM Sans',sans-serif;transition:border-color .2s;outline:none}
+  .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+  .inp::placeholder{color:var(--fg-muted)}
+  select.inp{cursor:pointer}select.inp option{background:var(--card);color:var(--fg)}
+  textarea.inp{resize:vertical;min-height:100px}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+  .modal-bg.show{opacity:1;pointer-events:all}
+  .modal-box{background:var(--bg-raised);border:1px solid var(--border);border-radius:20px;padding:32px;width:90%;max-width:580px;max-height:85vh;overflow-y:auto;transform:scale(.95) translateY(10px);transition:transform .25s}
+  .modal-bg.show .modal-box{transform:scale(1) translateY(0)}
+  .toast-c{position:fixed;top:24px;right:24px;z-index:200;display:flex;flex-direction:column;gap:8px}
+  .toast{padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:10px;animation:tIn .3s ease,tOut .3s ease 2.7s forwards;box-shadow:0 8px 30px rgba(0,0,0,0.5)}
+  .toast.ok{background:#0a3d2a;color:#6ee7b7;border:1px solid #059669}
+  .toast.err{background:#4a1215;color:#fca5a5;border:1px solid #dc2626}
+  .toast.inf{background:#1a2e4a;color:#93c5fd;border:1px solid #2563eb}
+  @keyframes tIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes tOut{from{opacity:1}to{opacity:0;transform:translateX(40px)}}
+  .badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+  .badge-a{background:rgba(63,185,80,0.12);color:var(--success)}.badge-i{background:rgba(248,81,73,0.12);color:var(--danger)}.badge-p{background:rgba(240,180,41,0.12);color:var(--warn)}.badge-c{background:rgba(0,201,167,0.12);color:var(--accent)}
+  .tab{padding:10px 20px;border-radius:10px;border:none;background:transparent;color:var(--fg-muted);cursor:pointer;font-size:14px;font-weight:500;font-family:'DM Sans',sans-serif;transition:all .2s}
+  .tab.on{background:var(--accent-glow);color:var(--accent)}.tab:hover:not(.on){color:var(--fg)}
+  .fade{animation:fdIn .4s ease both}
+  @keyframes fdIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .avatar{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
+  .chart-c{position:relative;height:260px}
+  .s-row{display:grid;grid-template-columns:2.5fr 1.2fr 1fr 1fr 1fr 80px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border);transition:background .15s;cursor:pointer}
+  .s-row:hover{background:var(--card-hover)}.s-row:last-child{border-bottom:none}
+  .accent-ln{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--court),transparent);animation:lnG 1.2s ease both}
+  @keyframes lnG{from{width:0}to{width:100%}}
+  .logo-glow{animation:lg 3s ease-in-out infinite}
+  @keyframes lg{0%,100%{filter:drop-shadow(0 0 8px rgba(0,201,167,0.4))}50%{filter:drop-shadow(0 0 18px rgba(0,201,167,0.6))}}
+  .court-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;background:var(--court);color:#fff}
+  .cal-day{position:relative;text-align:center;padding:10px 4px;border-radius:12px;cursor:pointer;transition:all .2s;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
+  .cal-day:hover{background:var(--card-hover)}.cal-day.today{background:var(--accent-glow);border:1px solid rgba(0,201,167,0.25)}.cal-day.has-court{background:rgba(26,107,74,0.15);border:1px solid rgba(26,107,74,0.25)}.cal-day.has-session{background:var(--card)}
+  .cal-day .day-num{font-size:14px;font-weight:600}.cal-day.today .day-num{color:var(--accent);font-weight:700}
+  .cal-dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.cal-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--card)}
+  .session-pill{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;cursor:pointer;transition:all .15s}.session-pill:hover{background:var(--card-hover)}.session-pill.is-court{border-left:3px solid var(--court)}
+  .note-card{display:flex;gap:16px;padding:20px;border-radius:14px;background:var(--bg);border:1px solid var(--border);transition:all .2s;cursor:pointer}.note-card:hover{border-color:rgba(0,201,167,0.3);background:var(--card-hover)}
+  .empty-state{text-align:center;padding:48px 24px;border:2px dashed var(--border);border-radius:16px}.empty-state i{font-size:40px;color:var(--fg-muted);margin-bottom:16px;opacity:.4}
+  .prof-card{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden;transition:all .3s;cursor:pointer}
+  .prof-card:hover{border-color:rgba(0,201,167,0.3);transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,0.3)}
+  .prof-header{padding:24px 24px 16px;position:relative;overflow:hidden}
+  .prof-header::before{content:'';position:absolute;inset:0;opacity:.08}
+  .prof-metric{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+  .prof-metric .val{font-size:16px;font-weight:700;line-height:1.2}
+  .prof-metric .lbl{font-size:10px;color:var(--fg-muted);margin-top:2px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+  .prof-section{padding:0 24px}
+  .prof-divider{height:1px;background:var(--border);margin:0 24px}
+  .prof-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:600}
+  .prof-workout{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:var(--bg);margin-bottom:6px}
+  .prof-note{padding:10px 14px;border-radius:8px;background:var(--bg);border-left:3px solid var(--accent);margin-bottom:6px;font-size:13px;line-height:1.5;color:var(--fg-muted)}
+  @media(max-width:1024px){.sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}.main{margin-left:0;padding:20px;padding-top:60px}.s-row{grid-template-columns:2fr 1fr 1fr 60px}.s-row .hm{display:none}.mob-btn{display:flex!important}}
+  @media(min-width:1025px){.mob-btn{display:none!important}}
+  .login-container{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .editable-field{cursor:pointer}.editable-field:hover{background:var(--card-hover);border-color:var(--accent)}
+  .loader{border:3px solid rgba(255,255,255,0.1);border-top:3px solid var(--accent);border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;display:inline-block}
+  @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+  
+  /* Student Dashboard Specific Styles */
+  .student-hero { position: relative; border-radius: 24px; padding: 32px; overflow: hidden; margin-bottom: 24px; border: 1px solid var(--border); }
+  .student-hero::before { content: ''; position: absolute; inset: 0; z-index: 0; opacity: 0.15; background: radial-gradient(circle at 0% 0%, var(--accent), transparent 70%); }
+  .student-timeline-item { display: flex; gap: 16px; position: relative; padding-bottom: 24px; }
+  .student-timeline-item:not(:last-child)::after { content: ''; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background: var(--border); }
+  .student-timeline-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 1; border: 2px solid var(--bg); }
+  .coach-bubble { background: var(--card); border: 1px solid var(--border); border-radius: 16px 16px 16px 4px; padding: 16px; position: relative; }
+  .coach-bubble::before { content: ''; position: absolute; left: -8px; top: 16px; width: 0; height: 0; border-right: 8px solid var(--border); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+</style>
+</head>
+<body>
+<div id="appRoot"></div>
+
+<script>
+// ==================== CONFIGURACIÓN SUPABASE ====================
+const SUPABASE_URL = 'https://madiurrntohsfkugwjnu.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1hZGl1cnJudG9oc2ZrdWd3am51Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzMDIzNzgsImV4cCI6MjA5Mzg3ODM3OH0.XDHzSHWoJIzhlU6KSNaiQVAFFVG3CaOUsyG9vwiggaY';
+
+let supabaseClient;
+try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e) { console.error("Error Supabase:", e); }
+
+let currentUser = null;
+let D = { students: [] };
+let studentCharts = {}; // Gestión de gráficos del alumno
+
+function toast(m,t='ok'){const c=document.getElementById('TC');if(!c)return;const ic={ok:'fa-check-circle',err:'fa-exclamation-circle',inf:'fa-info-circle'};const d=document.createElement('div');d.className='toast '+t;d.innerHTML=`<i class="fa-solid ${ic[t]}"></i> ${m}`;c.appendChild(d);setTimeout(()=>d.remove(),3500);}
+
+function mapStudent(s){return{id:s.id,name:s.name,age:s.age,email:s.email,phone:s.phone,goal:s.goal,level:s.level,status:s.status,startDate:s.start_date,color:s.color,workouts:(s.workouts||[]).map(mapWorkout),notes:(s.notes||[]).map(mapNote)};}
+function mapWorkout(w){return{id:w.id,studentId:w.student_id,date:w.date,type:w.type,duration:w.duration,exercises:w.exercises,intensity:w.intensity,rpe:w.rpe,notes:w.notes};}
+function mapNote(n){return{id:n.id,studentId:n.student_id,date:n.date,text:n.text};}
+
+async function syncData(){if(!supabaseClient)return;try{const{data,error}=await supabaseClient.from('students').select('*, workouts(*), notes(*)').order('id');if(error)throw error;D.students=data.map(mapStudent);}catch(error){console.error("Error sync:",error);toast("Error de sync: "+error.message,"err");}}
+
+function mapSupabaseUser(session){if(!session||!session.user)return null;const user=session.user;const role=user.user_metadata?.role||'alumno';const name=user.user_metadata?.name||user.email;let studentId=null;if(role==='alumno'){const localStudent=D.students.find(s=>s.email===user.email);if(localStudent)studentId=localStudent.id;}return{email:user.email,role,name,id:user.id,studentId};}
+
+async function login(email,password){try{const{data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;return{success:true};}catch(error){return{success:false,message:error.message};}}
+
+async function registerStudent(email,password,name,age,phone,level,goal,role){
+  try { const { data: authData, error: authError } = await supabaseClient.auth.signUp({ email, password, options: { data: { name, role, age, phone, level, goal } } }); if(authError) throw authError; return { success: true, message: authData.session ? "Registro exitoso." : "Registro exitoso. Por favor confirma tu email para ingresar." }; } catch (error) { return { success: false, message: error.message }; }
+}
+
+async function logout(){if(supabaseClient)await supabaseClient.auth.signOut();}
+
+// ==================== UI LOGIC ====================
+let view='dashboard',selId=null,charts={};
+function $(id){return document.getElementById(id)}
+function ini(n){return n.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)}
+function fmt(d){return new Date(d+'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'})}
+function fmtShort(d){const dt=new Date(d+'T00:00:00');return dt.getDate()+' '+dt.toLocaleDateString('es-ES',{month:'short'})}
+function badge(s){const m={active:['Activo','badge-a'],inactive:['Inactivo','badge-i'],pending:['Pendiente','badge-p']};const[l,c]=m[s]||['?',''];return`<span class="badge ${c}">${l}</span>`}
+function lvlBadge(l){const m={Avanzado:'badge-a',Intermedio:'badge-c',Principiante:'badge-p'};return`<span class="badge ${m[l]||''}">${l}</span>`}
+function intCol(i){return{Alta:'var(--danger)',Media:'var(--warn)',Baja:'var(--success)'}[i]||'var(--fg-muted)'}
+function typeIcon(t){return{Pista:'fa-table-tennis-paddle-ball',Fuerza:'fa-dumbbell',Cardio:'fa-heart-pulse',Movilidad:'fa-person-walking','Precompetición':'fa-trophy'}[t]||'fa-circle'}
+function typeColor(t){return{Pista:'var(--court)',Fuerza:'var(--warn)',Cardio:'var(--danger)',Movilidad:'var(--info)','Precompetición':'#c084fc'}[t]||'var(--fg-muted)'}
+function killCharts(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={};}
+function killStudentCharts(){Object.values(studentCharts).forEach(c=>{try{c.destroy()}catch(e){}});studentCharts={};}
+function closeModal(){const m=$('MO');if(m)m.classList.remove('show');}
+function openModal(){const m=$('MO');if(m)m.classList.add('show');}
+function formatLocalDate(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+function setLoading(btnId,isLoading){const btn=$(btnId);if(!btn)return;if(isLoading){btn.disabled=true;btn.innerHTML='<span class="loader" style="width:16px;height:16px;border-width:2px"></span>';}else{btn.disabled=false;}}
+
+const NAV_ITEMS=[{k:'dashboard',icon:'fa-chart-line',label:'Dashboard'},{k:'students',icon:'fa-users',label:'Jugadores'},{k:'workouts',icon:'fa-clipboard-list',label:'Sesiones'},{k:'calendar',icon:'fa-calendar-days',label:'Calendario'},{k:'notes',icon:'fa-note-sticky',label:'Notas'},{k:'profiles',icon:'fa-id-card',label:'Perfiles'}];
+function buildNav(){$('NAV').innerHTML=NAV_ITEMS.map(n=>`<div class="sb-link ${view===n.k?'active':''}" data-v="${n.k}"><i class="fa-solid ${n.icon}"></i>${n.label}</div>`).join('');document.querySelectorAll('.sb-link').forEach(el=>{el.addEventListener('click',()=>go(el.dataset.v))})}
+function go(v,id){killCharts();view=v;if(id!=null)selId=id;$('SB')?.classList.remove('open');buildNav();const m=$('MC');m.innerHTML='';try{if(v==='dashboard')rDash(m);else if(v==='students')rStu(m);else if(v==='detail')rDet(m);else if(v==='workouts')rWor(m);else if(v==='calendar')rCal(m);else if(v==='notes')rNot(m);else if(v==='profiles')rProf(m);else rDash(m)}catch(e){console.error(e);m.innerHTML=`<div class="card"><p style="color:var(--danger)">Error: ${e.message}</p></div>`}}
+
+async function updateStudentField(studentId,field,newValue){if(!currentUser||currentUser.role!=='entrenador'){toast('No tienes permisos.','err');return false;}const{data,error}=await supabaseClient.from('students').update({[field]:newValue}).eq('id',studentId).select().single();if(error){toast("Error DB: "+error.message,'err');return false;}const student=D.students.find(s=>s.id===studentId);if(student)student[field]=newValue;toast(`${data.name}: ${field} actualizado a "${newValue}"`);go('profiles');return true;}
+
+function createInlineEditor(element,studentId,field,currentValue,options){const originalHtml=element.innerHTML;const select=document.createElement('select');select.className='inp w-full text-sm';select.style.cssText='background:var(--bg);padding:6px 8px;font-size:14px;font-weight:bold;';options.forEach(opt=>{const o=document.createElement('option');o.value=opt;o.textContent=opt;if(opt===currentValue)o.selected=true;select.appendChild(o);});element.innerHTML='';element.style.padding='4px';element.style.background='var(--card-hover)';element.appendChild(select);select.focus();const saveEdit=async()=>{const v=select.value;if(v!==currentValue)await updateStudentField(studentId,field,v);else{element.innerHTML=originalHtml;element.style.padding='';element.style.background='';}select.removeEventListener('change',saveEdit);document.removeEventListener('click',outsideClick);};const outsideClick=(e)=>{if(!element.contains(e.target)){element.innerHTML=originalHtml;element.style.padding='';element.style.background='';document.removeEventListener('click',outsideClick);select.removeEventListener('change',saveEdit);}};select.addEventListener('change',saveEdit);setTimeout(()=>document.addEventListener('click',outsideClick),10);}
+
+function rDash(m){const S=D.students,act=S.filter(s=>s.status==='active').length,tw=S.reduce((a,s)=>a+s.workouts.length,0),now=new Date(),mw=S.reduce((a,s)=>a+s.workouts.filter(w=>{const d=new Date(w.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()}).length,0),avgRpe=tw?(S.reduce((a,s)=>a+s.workouts.reduce((b,w)=>b+w.rpe,0),0)/tw).toFixed(1):'—',pistas=S.reduce((a,s)=>a+s.workouts.filter(w=>w.type==='Pista').length,0);m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-8"><div><p class="text-sm font-medium mb-1" style="color:var(--fg-muted)">Bienvenido, ${currentUser?.name||'Entrenador'}</p><h2 class="text-3xl font-bold tracking-tight">Panel de Control</h2></div><button class="btn-p" id="btnAddS"><i class="fa-solid fa-plus"></i> Nuevo Jugador</button></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8"><div class="stat teal"><p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color:var(--fg-muted)">Activos</p><p class="text-3xl font-bold" style="color:var(--accent)">${act}</p></div><div class="stat green"><p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color:var(--fg-muted)">Horas Pista</p><p class="text-3xl font-bold" style="color:var(--success)">${(pistas*1.5).toFixed(0)}h</p></div><div class="stat yellow"><p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color:var(--fg-muted)">Este Mes</p><p class="text-3xl font-bold" style="color:var(--warn)">${mw}</p></div><div class="stat red"><p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color:var(--fg-muted)">RPE Prom.</p><p class="text-3xl font-bold" style="color:var(--danger)">${avgRpe}</p></div></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8"><div class="card"><h3 class="text-lg font-semibold mb-4">Tipos de Sesión</h3><div class="chart-c"><canvas id="cTp"></canvas></div></div><div class="card lg:col-span-1"><h3 class="text-lg font-semibold mb-4">Pista Reciente</h3><div id="dRW"></div></div></div></div>`;$('btnAddS').addEventListener('click',()=>openAddStu());const tc={};S.forEach(s=>{s.workouts.forEach(w=>{tc[w.type]=(tc[w.type]||0)+1})});const tcol={Pista:'#00c9a7',Fuerza:'#f0b429',Cardio:'#f85149',Movilidad:'#58a6ff','Precompetición':'#c084fc'};if(Object.keys(tc).length>0){charts.cTp=new Chart($('cTp'),{type:'doughnut',data:{labels:Object.keys(tc),datasets:[{data:Object.values(tc),backgroundColor:Object.keys(tc).map(t=>tcol[t]||'#7d8a9a'),borderColor:'#1c2333',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:'#7d8a9a',font:{family:'DM Sans',size:12},usePointStyle:true,pointStyle:'circle',padding:14}}}}});}const pw=S.flatMap(s=>s.workouts.filter(w=>w.type==='Pista').map(w=>({...w,sn:s.name,sc:s.color}))).sort((a,b)=>new Date(b.date)-new Date(a.date));$('dRW').innerHTML=pw.length?pw.slice(0,5).map(w=>`<div class="flex items-center gap-3 p-3 rounded-xl mb-2" style="background:var(--bg)"><div class="avatar" style="background:${w.sc}20;color:${w.sc}">${ini(w.sn)}</div><div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">${w.sn}</p><p class="text-xs truncate" style="color:var(--fg-muted)">${w.exercises}</p></div><div class="court-badge"><i class="fa-solid fa-table-tennis-paddle-ball" style="font-size:10px"></i>${w.duration} min</div></div>`).join(''):`<p class="text-sm" style="color:var(--fg-muted)">Sin sesiones.</p>`;}
+
+function rStu(m){m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-6"><div><h2 class="text-3xl font-bold tracking-tight">Jugadores</h2></div><button class="btn-p" id="btnAddS2"><i class="fa-solid fa-plus"></i> Nuevo Jugador</button></div><div class="flex flex-wrap gap-3 mb-6"><div class="flex-1 min-w-[200px]"><input type="text" class="inp" placeholder="Buscar..." id="sInp"></div><select class="inp" style="width:auto" id="sFilt"><option value="all">Todos</option><option value="active">Activo</option><option value="inactive">Inactivo</option><option value="pending">Pendiente</option></select></div><div class="card" style="padding:0;overflow:hidden"><div class="s-row" style="background:var(--bg);cursor:default"><p class="text-xs font-semibold uppercase tracking-wider" style="color:var(--fg-muted)">Jugador</p><p class="text-xs font-semibold uppercase tracking-wider" style="color:var(--fg-muted)">Objetivo</p><p class="text-xs font-semibold uppercase tracking-wider" style="color:var(--fg-muted)">Estado</p><p class="text-xs font-semibold uppercase tracking-wider" style="color:var(--fg-muted)">Acc.</p></div><div id="sList"></div></div></div>`;$('btnAddS2').addEventListener('click',()=>openAddStu());$('sInp').addEventListener('input',filterStu);$('sFilt').addEventListener('change',filterStu);filterStu()}
+function filterStu(){const q=($('sInp')?.value||'').toLowerCase(),st=$('sFilt')?.value||'all';const f=D.students.filter(s=>{return(s.name.toLowerCase().includes(q)||s.email.toLowerCase().includes(q))&&(st==='all'||s.status===st)});const el=$('sList');el.innerHTML=f.length?f.map(s=>`<div class="s-row" data-id="${s.id}" style="grid-template-columns:2.5fr 1.2fr 1fr 80px"><div class="flex items-center gap-3"><div class="avatar" style="background:${s.color}20;color:${s.color}">${ini(s.name)}</div><div><p class="text-sm font-semibold">${s.name}</p><p class="text-xs" style="color:var(--fg-muted)">${s.email}</p></div></div><p class="text-sm" style="color:var(--fg-muted)">${s.goal}</p><div>${badge(s.status)}</div><div class="flex gap-1"><button class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--bg);color:var(--fg-muted)" data-edit="${s.id}"><i class="fa-solid fa-pen text-xs"></i></button><button class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--bg);color:var(--danger)" data-del="${s.id}"><i class="fa-solid fa-trash text-xs"></i></button></div></div>`).join(''):'<div class="p-8 text-center"><p style="color:var(--fg-muted)">No se encontraron.</p></div>';el.querySelectorAll('.s-row').forEach(r=>{r.addEventListener('click',e=>{if(e.target.closest('[data-edit]')||e.target.closest('[data-del]'))return;go('detail',parseInt(r.dataset.id))})});el.querySelectorAll('[data-edit]').forEach(b=>{b.addEventListener('click',e=>{e.stopPropagation();openEditStu(parseInt(b.dataset.edit))})});el.querySelectorAll('[data-del]').forEach(b=>{b.addEventListener('click',e=>{e.stopPropagation();delStu(parseInt(b.dataset.del))})})}
+
+function rDet(m){const s=D.students.find(x=>x.id===selId);if(!s){go('students');return}const ar=s.workouts.length?(s.workouts.reduce((a,w)=>a+w.rpe,0)/s.workouts.length).toFixed(1):'—';m.innerHTML=`<div class="fade"><button class="btn-s mb-6" id="btnBack"><i class="fa-solid fa-arrow-left"></i> Volver</button><div class="flex flex-wrap items-center gap-5 mb-8"><div class="avatar" style="width:64px;height:64px;font-size:22px;border-radius:16px;background:${s.color}20;color:${s.color}">${ini(s.name)}</div><div class="flex-1 min-w-[200px]"><div class="flex items-center gap-3 mb-1 flex-wrap"><h2 class="text-2xl font-bold">${s.name}</h2>${badge(s.status)}${lvlBadge(s.level||'—')}</div><p class="text-sm" style="color:var(--fg-muted)">${s.age} años · ${s.email}</p></div><button class="btn-p" id="btnWor"><i class="fa-solid fa-plus"></i> Sesión</button></div><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"><div class="stat teal"><p class="text-xs" style="color:var(--fg-muted)">Sesiones</p><p class="text-3xl font-bold" style="color:var(--accent)">${s.workouts.length}</p></div><div class="stat green"><p class="text-xs" style="color:var(--fg-muted)">RPE Prom.</p><p class="text-3xl font-bold" style="color:var(--success)">${ar}</p></div><div class="stat yellow"><p class="text-xs" style="color:var(--fg-muted)">Notas</p><p class="text-3xl font-bold" style="color:var(--warn)">${s.notes.length}</p></div></div><div class="flex gap-2 mb-6 flex-wrap" id="tabs"><button class="tab on" data-t="workouts"><i class="fa-solid fa-table-tennis-paddle-ball" style="font-size:12px"></i> Sesiones</button><button class="tab" data-t="notes"><i class="fa-solid fa-note-sticky" style="font-size:12px"></i> Notas</button></div><div id="tabC"></div></div>`;$('btnBack').addEventListener('click',()=>go('students'));$('btnWor').addEventListener('click',()=>openAddWor(s.id));$('tabs').querySelectorAll('.tab').forEach(b=>{b.addEventListener('click',()=>{$('tabs').querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');if(b.dataset.t==='workouts')tabWorkouts($('tabC'),s);else tabNotes($('tabC'),s)})});tabWorkouts($('tabC'),s)}
+
+function tabWorkouts(el,s){el.innerHTML=`<div class="card mb-4" style="border:1px dashed var(--court);background:rgba(26,107,74,0.1)"><h4 class="text-sm font-semibold mb-3" style="color:var(--court)"><i class="fa-solid fa-plus" style="font-size:11px"></i> Nueva Sesión</h4><div class="grid grid-cols-2 gap-4 mb-3"><div><label class="text-xs font-semibold block mb-1">Fecha</label><input type="date" class="inp" id="wDt" value="${new Date().toISOString().split('T')[0]}"></div><div><label class="text-xs font-semibold block mb-1">Tipo</label><select class="inp" id="wTp"><option>Pista</option><option>Fuerza</option><option>Cardio</option><option>Movilidad</option><option>Precompetición</option></select></div></div><div class="mb-3"><label class="text-xs font-semibold block mb-1">Ejercicios</label><input type="text" class="inp" id="wEx" placeholder="Drive, Bandeja..."></div><div class="grid grid-cols-3 gap-4 mb-3"><div><label class="text-xs font-semibold block mb-1">Duración</label><input type="number" class="inp" id="wDu" value="90"></div><div><label class="text-xs font-semibold block mb-1">Intensidad</label><select class="inp" id="wIn"><option>Baja</option><option selected>Media</option><option>Alta</option></select></div><div><label class="text-xs font-semibold block mb-1">RPE</label><input type="number" class="inp" id="wRp" value="7" min="1" max="10"></div></div><button class="btn-p btn-sm" id="btnAddW"><i class="fa-solid fa-check"></i> Guardar</button></div>${s.workouts.length?`<div class="flex flex-col gap-3">${[...s.workouts].sort((a,b)=>new Date(b.date)-new Date(a.date)).map(w=>{const ic=w.type==='Pista';return`<div class="card flex flex-wrap items-center gap-4" style="${ic?'border-left:3px solid var(--court)':''}"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background:${ic?'var(--court)':'var(--bg)'};color:${ic?'#fff':'var(--fg-muted)'}"><i class="fa-solid ${typeIcon(w.type)}"></i></div><div class="flex-1 min-w-[150px]"><div class="flex items-center gap-2 mb-1"><p class="text-sm font-semibold">${w.type}</p><span class="badge" style="background:${intCol(w.intensity)}15;color:${intCol(w.intensity)}">${w.intensity}</span></div><p class="text-xs" style="color:var(--fg-muted)">${w.exercises} - ${w.duration}min</p></div><div class="text-center"><p class="text-lg font-bold" style="color:${w.rpe>=8?'var(--danger)':w.rpe>=6?'var(--warn)':'var(--success)'}">${w.rpe}</p><p class="text-xs" style="color:var(--fg-muted)">RPE</p></div><button class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--bg);color:var(--danger)" data-dwor="${w.id}"><i class="fa-solid fa-trash text-xs"></i></button></div>`}).join('')}</div>`:'<div class="empty-state"><i class="fa-solid fa-table-tennis-paddle-ball"></i><p class="text-sm" style="color:var(--fg-muted)">Sin sesiones.</p></div>'}`;$('btnAddW').addEventListener('click',async()=>{setLoading('btnAddW',true);const ex=$('wEx').value.trim(),du=parseInt($('wDu').value),rp=parseInt($('wRp').value);if(!ex){toast('Describe el contenido','err');setLoading('btnAddW',false);return}const payload={student_id:s.id,date:$('wDt').value,type:$('wTp').value,exercises:ex,duration:du,intensity:$('wIn').value,rpe:Math.min(10,Math.max(1,rp))};const{data,error}=await supabaseClient.from('workouts').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnAddW',false);return}if(data){s.workouts.push(mapWorkout(data));}else{await syncData();}toast('Sesión guardada');go('detail',s.id)});el.querySelectorAll('[data-dwor]').forEach(b=>{b.addEventListener('click',async()=>{const wid=parseInt(b.dataset.dwor);const{error}=await supabaseClient.from('workouts').delete().eq('id',wid);if(error){toast("Error: "+error.message,'err');return}s.workouts=s.workouts.filter(w=>w.id!==wid);toast('Eliminada','inf');go('detail',s.id)})})}
+
+function tabNotes(el,s){el.innerHTML=`<div class="card mb-4" style="border:1px dashed var(--accent);background:var(--accent-glow)"><h4 class="text-sm font-semibold mb-3" style="color:var(--accent)"><i class="fa-solid fa-plus" style="font-size:11px"></i> Nueva Nota</h4><textarea class="inp mb-3" id="nTxt" placeholder="Observaciones..." style="background:var(--bg-raised)"></textarea><button class="btn-p btn-sm" id="btnAddN"><i class="fa-solid fa-check"></i> Guardar</button></div>${s.notes.length?s.notes.slice().reverse().map(n=>`<div class="note-card mb-3"><div class="w-2 rounded-full flex-shrink-0" style="background:var(--accent)"></div><div class="flex-1"><p class="text-sm leading-relaxed mb-2">${n.text}</p><p class="text-xs" style="color:var(--fg-muted)">${fmt(n.date)}</p></div><button class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--bg);color:var(--danger)" data-dnote="${n.id}"><i class="fa-solid fa-trash text-xs"></i></button></div>`).join(''):'<div class="empty-state"><i class="fa-solid fa-note-sticky"></i><p class="text-sm" style="color:var(--fg-muted)">Sin notas.</p></div>'}`;$('btnAddN').addEventListener('click',async()=>{const t=$('nTxt').value.trim();if(!t){toast('Escribe una nota','err');return}const payload={student_id:s.id,date:new Date().toISOString().split('T')[0],text:t};const{data,error}=await supabaseClient.from('notes').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');return}if(data){s.notes.push(mapNote(data));}else{await syncData();}toast('Nota guardada');go('detail',s.id)});el.querySelectorAll('[data-dnote]').forEach(b=>{b.addEventListener('click',async()=>{const nid=parseInt(b.dataset.dnote);const{error}=await supabaseClient.from('notes').delete().eq('id',nid);if(error){toast("Error: "+error.message,'err');return}s.notes=s.notes.filter(n=>n.id!==nid);toast('Eliminada','inf');go('detail',s.id)})})}
+
+function rWor(m){const aw=D.students.flatMap(s=>s.workouts.map(w=>({...w,sn:s.name,sid:s.id,sc:s.color}))).sort((a,b)=>new Date(b.date)-new Date(a.date));m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-6"><h2 class="text-3xl font-bold tracking-tight">Todas las Sesiones</h2><button class="btn-p" id="btnAddWorG"><i class="fa-solid fa-plus"></i> Nueva Sesión</button></div><div class="card" style="padding:0;overflow:hidden">${aw.length?aw.map(w=>{const ic=w.type==='Pista';return`<div class="flex items-center gap-4 p-4 cursor-pointer" style="border-bottom:1px solid var(--border);${ic?'border-left:3px solid var(--court)':''}" data-gowor="${w.sid}" onmouseover="this.style.background='var(--card-hover)'" onmouseout="this.style.background='transparent'"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background:${ic?'var(--court)':'var(--card)'};color:${ic?'#fff':w.sc}"><i class="fa-solid ${typeIcon(w.type)}"></i></div><div class="flex-1 min-w-0"><p class="text-sm font-semibold">${w.sn}</p><p class="text-xs truncate" style="color:var(--fg-muted)">${w.type} · ${w.exercises}</p></div><div class="text-right flex-shrink-0"><p class="text-sm font-bold">${w.duration} min · RPE ${w.rpe}</p></div></div>`}).join(''):'<div class="empty-state"><i class="fa-solid fa-clipboard-list"></i><p class="text-sm" style="color:var(--fg-muted)">Sin sesiones.</p></div>'}</div></div>`;$('btnAddWorG').addEventListener('click',()=>openGlobalWor());m.querySelectorAll('[data-gowor]').forEach(el=>{el.addEventListener('click',()=>go('detail',parseInt(el.dataset.gowor)))})}
+
+function rNot(m){const an=D.students.flatMap(s=>s.notes.map(n=>({...n,sn:s.name,sid:s.id,sc:s.color}))).sort((a,b)=>new Date(b.date)-new Date(a.date));m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-6"><h2 class="text-3xl font-bold tracking-tight">Notas Técnicas</h2><button class="btn-p" id="btnAddNotG"><i class="fa-solid fa-plus"></i> Nueva Nota</button></div><div class="flex flex-col gap-4">${an.length?an.map(n=>`<div class="note-card" data-gnote="${n.sid}"><div class="avatar flex-shrink-0" style="width:48px;height:48px;font-size:16px;border-radius:12px;background:${n.sc}20;color:${n.sc}">${ini(n.sn)}</div><div class="flex-1"><div class="flex items-center gap-3 mb-2"><p class="text-sm font-bold">${n.sn}</p><span class="text-xs" style="color:var(--fg-muted)">${fmt(n.date)}</span></div><p class="text-sm" style="color:var(--fg-muted)">${n.text}</p></div></div>`).join(''):'<div class="empty-state"><i class="fa-solid fa-note-sticky"></i><p class="text-sm" style="color:var(--fg-muted)">Sin notas.</p></div>'}</div></div>`;$('btnAddNotG').addEventListener('click',()=>openGlobalNote());m.querySelectorAll('[data-gnote]').forEach(el=>{el.addEventListener('click',()=>go('detail',parseInt(el.dataset.gnote)))})}
+
+function rCal(m){let cm=new Date().getMonth(),cy=new Date().getFullYear();function draw(){const mn=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],dn=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];let sd=new Date(cy,cm,1).getDay()-1;if(sd<0)sd=6;const dim=new Date(cy,cm+1,0).getDate();const mw={};D.students.forEach(s=>{s.workouts.forEach(w=>{const d=new Date(w.date);if(d.getMonth()===cm&&d.getFullYear()===cy){const day=d.getDate();if(!mw[day])mw[day]=[];mw[day].push({...w,sn:s.name,sc:s.color,sid:s.id})}})});const now=new Date(),isToday=(day)=>day===now.getDate()&&cm===now.getMonth()&&cy===now.getFullYear();let hdr=dn.map(d=>`<div class="text-center text-xs font-semibold py-3" style="color:var(--fg-muted)">${d}</div>`).join('');let emp='';for(let i=0;i<sd;i++)emp+='<div></div>';let cells='';for(let day=1;day<=dim;day++){const ws=mw[day]||[],hc=ws.some(w=>w.type==='Pista'),td=isToday(day);let cls='cal-day';if(td)cls+=' today';else if(hc)cls+=' has-court';else if(ws.length)cls+=' has-session';let dots='';if(ws.length)dots='<div class="cal-dots">'+ws.slice(0,5).map(w=>`<div class="cal-dot" style="background:${w.type==='Pista'?'var(--court)':w.sc}"></div>`).join('')+'</div>';cells+=`<div class="${cls}" data-caldayclick="${day}"><span class="day-num">${day}</span>${dots}</div>`}m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-6"><h2 class="text-3xl font-bold tracking-tight">Calendario</h2><button class="btn-p" id="btnCalAdd"><i class="fa-solid fa-plus"></i> Agregar Clase</button></div><div class="card"><div class="flex items-center justify-between mb-5"><button class="btn-s btn-sm" id="calP"><i class="fa-solid fa-chevron-left"></i></button><h3 class="text-xl font-bold">${mn[cm]} ${cy}</h3><button class="btn-s btn-sm" id="calN"><i class="fa-solid fa-chevron-right"></i></button></div><div class="grid grid-cols-7 gap-1">${hdr}${emp}${cells}</div></div></div>`;$('calP').addEventListener('click',()=>{cm--;if(cm<0){cm=11;cy--}draw()});$('calN').addEventListener('click',()=>{cm++;if(cm>11){cm=0;cy++}draw()});$('btnCalAdd').addEventListener('click',()=>openGlobalWor());m.querySelectorAll('[data-caldayclick]').forEach(cell=>{cell.addEventListener('click',()=>{openCalSession(cy,cm,parseInt(cell.dataset.caldayclick))})})}draw()}
+
+function rProf(m){const sorted=[...D.students].sort((a,b)=>b.workouts.length-a.workouts.length);m.innerHTML=`<div class="fade"><div class="flex flex-wrap items-end justify-between gap-4 mb-6"><h2 class="text-3xl font-bold tracking-tight">Perfiles de Jugadores</h2><button class="btn-p" id="btnAddS3"><i class="fa-solid fa-plus"></i> Nuevo Jugador</button></div><div class="grid grid-cols-1 xl:grid-cols-2 gap-6" id="profGrid"></div></div>`;const grid=$('profGrid');grid.innerHTML=sorted.map((s,i)=>{const tw=s.workouts.length,pc=s.workouts.filter(w=>w.type==='Pista').length,ar=tw?(s.workouts.reduce((a,w)=>a+w.rpe,0)/tw).toFixed(1):'—';const lvlColor=s.level==='Avanzado'?'var(--success)':s.level==='Intermedio'?'var(--accent)':'var(--warn)';return`<div class="prof-card" data-pid="${s.id}" style="animation:fdIn .4s ease ${i*.08}s both"><div class="prof-header" style="background:linear-gradient(135deg,${s.color}15,${s.color}05)"><div class="flex items-center gap-4"><div class="avatar" style="width:56px;height:56px;font-size:20px;border-radius:14px;background:${s.color}25;color:${s.color};border:2px solid ${s.color}40">${ini(s.name)}</div><div><div class="flex items-center gap-2 mb-1"><h3 class="text-lg font-bold">${s.name}</h3>${badge(s.status)}</div><div class="flex items-center gap-2 flex-wrap">${lvlBadge(s.level)}<span class="prof-tag" style="background:${s.color}15;color:${s.color}"><i class="fa-solid fa-bullseye" style="font-size:9px"></i> ${s.goal}</span></div></div></div></div><div class="prof-section" style="padding-top:16px"><div class="flex gap-4 text-xs" style="color:var(--fg-muted)"><span><i class="fa-solid fa-envelope" style="font-size:10px;margin-right:4px"></i>${s.email}</span></div></div><div class="prof-divider"></div><div class="prof-section" style="padding-top:16px"><div class="grid grid-cols-3 gap-2 mb-3"><div class="prof-metric"><div class="val" style="color:var(--court)">${pc}</div><div class="lbl">Pista</div></div><div class="prof-metric"><div class="val" style="color:var(--fg)">${tw}</div><div class="lbl">Total</div></div><div class="prof-metric"><div class="val" style="color:var(--warn)">${ar}</div><div class="lbl">RPE P.</div></div></div></div><div class="prof-section" style="padding-bottom:20px"><div class="grid grid-cols-2 gap-3"><div class="prof-metric level-metric" data-student-id="${s.id}" data-field="level" data-current-value="${s.level}" data-options='["Principiante","Intermedio","Avanzado"]'><div class="val" style="color:${lvlColor}">${s.level}</div><div class="lbl">Nivel <i class="fa-solid fa-pen" style="font-size:8px;margin-left:4px;opacity:0.6"></i></div></div><div class="prof-metric goal-metric" data-student-id="${s.id}" data-field="goal" data-current-value="${s.goal}" data-options='["Competición","Precompetición","Mejora de golpeo","Preparación física","Rehabilitación","Iniciación"]'><div class="val" style="color:var(--accent);font-size:14px">${s.goal}</div><div class="lbl">Objetivo <i class="fa-solid fa-pen" style="font-size:8px;margin-left:4px;opacity:0.6"></i></div></div></div></div></div>`}).join('');$('btnAddS3').addEventListener('click',()=>openAddStu());document.querySelectorAll('.level-metric, .goal-metric').forEach(metric=>{const studentId=parseInt(metric.dataset.studentId),field=metric.dataset.field,currentValue=metric.dataset.currentValue,options=JSON.parse(metric.dataset.options);metric.style.cursor='pointer';metric.classList.add('editable-field');metric.addEventListener('click',(e)=>{e.stopPropagation();createInlineEditor(metric,studentId,field,currentValue,options)})});document.querySelectorAll('[data-pid]').forEach(card=>{card.addEventListener('click',(e)=>{if(e.target.closest('.level-metric')||e.target.closest('.goal-metric'))return;go('detail',parseInt(card.dataset.pid))})})}
+
+// ==================== MODALES CRUD ====================
+function openCalSession(yr,mo,dy){const ds=formatLocalDate(yr,mo,dy),ac=D.students.filter(s=>s.status==='active');$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Nueva Clase (${ds})</h3><div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Jugador</label><select class="inp" id="csStu">${ac.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Tipo</label><select class="inp" id="csTp"><option value="Pista">Pista</option><option value="Fuerza">Fuerza</option><option value="Cardio">Cardio</option><option value="Movilidad">Movilidad</option></select></div><div><label class="text-xs font-semibold block mb-1">Intensidad</label><select class="inp" id="csIn"><option value="Baja">Baja</option><option value="Media" selected>Media</option><option value="Alta">Alta</option></select></div></div><div><label class="text-xs font-semibold block mb-1">Ejercicios</label><input type="text" class="inp" id="csEx"></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Duración</label><input type="number" class="inp" id="csDu" value="90"></div><div><label class="text-xs font-semibold block mb-1">RPE</label><input type="number" class="inp" id="csRp" value="7"></div></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveCal">Guardar</button><button class="btn-s" id="btnCancelCal">Cancelar</button></div></div>`;openModal();$('btnSaveCal').addEventListener('click',async()=>{setLoading('btnSaveCal',true);const sid=parseInt($('csStu').value),ex=$('csEx').value.trim();if(!ex){toast('Describe contenido','err');setLoading('btnSaveCal',false);return}const payload={student_id:sid,date:ds,type:$('csTp').value,exercises:ex,duration:parseInt($('csDu').value),intensity:$('csIn').value,rpe:Math.min(10,Math.max(1,parseInt($('csRp').value)))};const{data,error}=await supabaseClient.from('workouts').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveCal',false);return}const s=D.students.find(x=>x.id===sid);if(data)s.workouts.push(mapWorkout(data));else await syncData();closeModal();toast('Clase guardada');go('calendar')});$('btnCancelCal').addEventListener('click',closeModal)}
+
+function openGlobalWor(){const ac=D.students.filter(s=>s.status!=='inactive');$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Nueva Sesión</h3><div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Jugador</label><select class="inp" id="gwStu">${ac.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Fecha</label><input type="date" class="inp" id="gwDt" value="${new Date().toISOString().split('T')[0]}"></div><div><label class="text-xs font-semibold block mb-1">Tipo</label><select class="inp" id="gwTp"><option value="Pista">Pista</option><option value="Fuerza">Fuerza</option><option value="Cardio">Cardio</option><option value="Movilidad">Movilidad</option></select></div></div><div><label class="text-xs font-semibold block mb-1">Ejercicios</label><input type="text" class="inp" id="gwEx"></div><div class="grid grid-cols-3 gap-4"><div><label class="text-xs font-semibold block mb-1">Duración</label><input type="number" class="inp" id="gwDu" value="90"></div><div><label class="text-xs font-semibold block mb-1">Intensidad</label><select class="inp" id="gwIn"><option value="Baja">Baja</option><option value="Media" selected>Media</option><option value="Alta">Alta</option></select></div><div><label class="text-xs font-semibold block mb-1">RPE</label><input type="number" class="inp" id="gwRp" value="7"></div></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveGW">Guardar</button><button class="btn-s" id="btnCancelGW">Cancelar</button></div></div>`;openModal();$('btnSaveGW').addEventListener('click',async()=>{setLoading('btnSaveGW',true);const sid=parseInt($('gwStu').value),ex=$('gwEx').value.trim();if(!ex){toast('Describe contenido','err');setLoading('btnSaveGW',false);return}const payload={student_id:sid,date:$('gwDt').value,type:$('gwTp').value,exercises:ex,duration:parseInt($('gwDu').value),intensity:$('gwIn').value,rpe:Math.min(10,Math.max(1,parseInt($('gwRp').value)))};const{data,error}=await supabaseClient.from('workouts').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveGW',false);return}const s=D.students.find(x=>x.id===sid);if(data)s.workouts.push(mapWorkout(data));else await syncData();closeModal();toast('Sesión guardada');go('workouts')});$('btnCancelGW').addEventListener('click',closeModal)}
+
+function openGlobalNote(){const ac=D.students.filter(s=>s.status!=='inactive');$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Nueva Nota</h3><div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Jugador</label><select class="inp" id="gnStu">${ac.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select></div><div><label class="text-xs font-semibold block mb-1">Nota técnica</label><textarea class="inp" id="gnTxt" style="min-height:140px"></textarea></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveGN">Guardar</button><button class="btn-s" id="btnCancelGN">Cancelar</button></div></div>`;openModal();$('btnSaveGN').addEventListener('click',async()=>{setLoading('btnSaveGN',true);const sid=parseInt($('gnStu').value),txt=$('gnTxt').value.trim();if(!txt){toast('Escribe una nota','err');setLoading('btnSaveGN',false);return}const payload={student_id:sid,date:new Date().toISOString().split('T')[0],text:txt};const{data,error}=await supabaseClient.from('notes').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveGN',false);return}const s=D.students.find(x=>x.id===sid);if(data)s.notes.push(mapNote(data));else await syncData();closeModal();toast('Nota guardada');go('notes')});$('btnCancelGN').addEventListener('click',closeModal)}
+
+function openAddStu(){$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Nuevo Jugador</h3><div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Nombre</label><input type="text" class="inp" id="mN" placeholder="Martina Gómez"></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Edad</label><input type="number" class="inp" id="mA" placeholder="25"></div><div><label class="text-xs font-semibold block mb-1">Inicio</label><input type="date" class="inp" id="mS" value="${new Date().toISOString().split('T')[0]}"></div></div><div><label class="text-xs font-semibold block mb-1">Email</label><input type="email" class="inp" id="mE" placeholder="correo@ejemplo.com"></div><div><label class="text-xs font-semibold block mb-1">Teléfono</label><input type="tel" class="inp" id="mP" placeholder="+34 600 000 000"></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Nivel</label><select class="inp" id="mLv"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option></select></div><div><label class="text-xs font-semibold block mb-1">Objetivo</label><select class="inp" id="mG"><option>Competición</option><option>Precompetición</option><option>Mejora de golpeo</option><option>Preparación física</option><option>Rehabilitación</option><option>Iniciación</option></select></div></div><div><label class="text-xs font-semibold block mb-1">Estado</label><select class="inp" id="mSt"><option value="active">Activo</option><option value="pending">Pendiente</option><option value="inactive">Inactivo</option></select></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveNew">Crear</button><button class="btn-s" id="btnCancelNew">Cancelar</button></div></div>`;openModal();$('btnSaveNew').addEventListener('click',async()=>{setLoading('btnSaveNew',true);const n=$('mN').value.trim(),e=$('mE').value.trim();if(!n||!e){toast('Nombre y Email obligatorios','err');setLoading('btnSaveNew',false);return}const payload={name:n,age:parseInt($('mA').value)||25,email:e,phone:$('mP').value.trim()||null,goal:$('mG').value,level:$('mLv').value,status:$('mSt').value,start_date:$('mS').value,color:["#00c9a7","#f0b429","#f472b6","#58a6ff","#c084fc"][Math.floor(Math.random()*5)]};const{data,error}=await supabaseClient.from('students').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveNew',false);return}D.students.push(mapStudent({...data,workouts:[],notes:[]}));closeModal();toast(n+' agregado');go(view)});$('btnCancelNew').addEventListener('click',closeModal)}
+
+function openEditStu(id){const s=D.students.find(x=>x.id===id);if(!s)return;$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Editar</h3><div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Nombre</label><input type="text" class="inp" id="eN" value="${s.name}"></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Edad</label><input type="number" class="inp" id="eA" value="${s.age}"></div><div><label class="text-xs font-semibold block mb-1">Nivel</label><select class="inp" id="eLv">${['Principiante','Intermedio','Avanzado'].map(l=>`<option ${s.level===l?'selected':''}>${l}</option>`).join('')}</select></div></div><div><label class="text-xs font-semibold block mb-1">Email</label><input type="email" class="inp" id="eE" value="${s.email}"></div><div><label class="text-xs font-semibold block mb-1">Teléfono</label><input type="tel" class="inp" id="eP" value="${s.phone}"></div><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Objetivo</label><select class="inp" id="eG">${['Competición','Precompetición','Mejora de golpeo','Preparación física','Rehabilitación','Iniciación'].map(g=>`<option ${s.goal===g?'selected':''}>${g}</option>`).join('')}</select></div><div><label class="text-xs font-semibold block mb-1">Estado</label><select class="inp" id="eSt"><option value="active" ${s.status==='active'?'selected':''}>Activo</option><option value="pending" ${s.status==='pending'?'selected':''}>Pendiente</option><option value="inactive" ${s.status==='inactive'?'selected':''}>Inactivo</option></select></div></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveEdit">Guardar</button><button class="btn-s" id="btnCancelEdit">Cancelar</button></div></div>`;openModal();$('btnSaveEdit').addEventListener('click',async()=>{setLoading('btnSaveEdit',true);const updates={name:$('eN').value.trim(),age:parseInt($('eA').value)||s.age,level:$('eLv').value,email:$('eE').value.trim(),phone:$('eP').value.trim()||null,goal:$('eG').value,status:$('eSt').value};const{data,error}=await supabaseClient.from('students').update(updates).eq('id',s.id).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveEdit',false);return}const idx=D.students.findIndex(x=>x.id===s.id);D.students[idx]=mapStudent({...data,workouts:s.workouts,notes:s.notes});closeModal();toast('Actualizado');go(view)});$('btnCancelEdit').addEventListener('click',closeModal)}
+
+function delStu(id){const s=D.students.find(x=>x.id===id);if(!s)return;$('MB').innerHTML=`<div class="text-center py-4"><div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background:rgba(248,81,73,0.1)"><i class="fa-solid fa-triangle-exclamation text-2xl" style="color:var(--danger)"></i></div><h3 class="text-xl font-bold mb-2">Eliminar</h3><p class="text-sm mb-6" style="color:var(--fg-muted)">¿Eliminar a <strong>${s.name}</strong>?</p><div class="flex gap-3 justify-center"><button class="btn-d" id="btnConfDel"><i class="fa-solid fa-trash"></i> Eliminar</button><button class="btn-s" id="btnCancelDel">Cancelar</button></div></div>`;openModal();$('btnConfDel').addEventListener('click',async()=>{setLoading('btnConfDel',true);const{error}=await supabaseClient.from('students').delete().eq('id',id);if(error){toast("Error DB: "+error.message,'err');setLoading('btnConfDel',false);return}D.students=D.students.filter(x=>x.id!==id);closeModal();toast('Eliminado','inf');go(view)});$('btnCancelDel').addEventListener('click',closeModal)}
+
+function openAddWor(sid){$('MB').innerHTML=`<h3 class="text-xl font-bold mb-6">Nueva Sesión</h3><div class="flex flex-col gap-4"><div class="grid grid-cols-2 gap-4"><div><label class="text-xs font-semibold block mb-1">Fecha</label><input type="date" class="inp" id="wDt" value="${new Date().toISOString().split('T')[0]}"></div><div><label class="text-xs font-semibold block mb-1">Tipo</label><select class="inp" id="wTp"><option>Pista</option><option>Fuerza</option><option>Cardio</option><option>Movilidad</option><option>Precompetición</option></select></div></div><div><label class="text-xs font-semibold block mb-1">Ejercicios</label><input type="text" class="inp" id="wEx"></div><div class="grid grid-cols-3 gap-4"><div><label class="text-xs font-semibold block mb-1">Duración</label><input type="number" class="inp" id="wDu" value="90"></div><div><label class="text-xs font-semibold block mb-1">Intensidad</label><select class="inp" id="wIn"><option>Baja</option><option selected>Media</option><option>Alta</option></select></div><div><label class="text-xs font-semibold block mb-1">RPE</label><input type="number" class="inp" id="wRp" value="7"></div></div><div class="flex gap-3 mt-2"><button class="btn-p flex-1" id="btnSaveWor">Guardar</button><button class="btn-s" id="btnCancelWor">Cancelar</button></div></div>`;openModal();$('btnSaveWor').addEventListener('click',async()=>{setLoading('btnSaveWor',true);const ex=$('wEx').value.trim();if(!ex){toast('Ejercicios obligatorios','err');setLoading('btnSaveWor',false);return}const payload={student_id:sid,date:$('wDt').value,type:$('wTp').value,exercises:ex,duration:parseInt($('wDu').value),intensity:$('wIn').value,rpe:Math.min(10,Math.max(1,parseInt($('wRp').value)))};const{data,error}=await supabaseClient.from('workouts').insert(payload).select().single();if(error){toast("Error DB: "+error.message,'err');setLoading('btnSaveWor',false);return}const s=D.students.find(x=>x.id===sid);if(data)s.workouts.push(mapWorkout(data));else await syncData();closeModal();toast('Guardada');go('detail',sid)});$('btnCancelWor').addEventListener('click',closeModal)}
+
+// ==================== VISTA ALUMNO MEJORADA ====================
+function renderStudentDashboard(){
+  killStudentCharts(); // Limpiar gráficos previos del alumno
+  const student = D.students.find(s => s.id === currentUser?.studentId);
+  if(!student){ toast("Perfil no sincronizado", "err"); logout(); return; }
+
+  // Cálculos
+  const ws = student.workouts;
+  const totalSessions = ws.length;
+  const totalMinutes = ws.reduce((a, w) => a + w.duration, 0);
+  const avgRpe = totalSessions ? (ws.reduce((a, w) => a + w.rpe, 0) / totalSessions).toFixed(1) : '—';
+  const totalNotes = student.notes.length;
+  const typeCounts = {}; ws.forEach(w => { typeCounts[w.type] = (typeCounts[w.type] || 0) + 1; });
+  const recentWorkouts = [...ws].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+  const chartWorkouts = [...ws].sort((a, b) => new Date(a.date) - new Date(b.date)).slice(-10); // Últimas 10 para gráfico
+
+  const root = $('appRoot');
+  root.innerHTML = `
+    <div class="bg-atmo"></div>
+    <div class="toast-c" id="TC"></div>
+    <div class="max-w-7xl mx-auto p-6 pt-8">
+      
+      <!-- Cabecera Hero -->
+      <div class="student-hero" style="background: linear-gradient(135deg, ${student.color}10, ${student.color}05); border-color: ${student.color}30;">
+        <div class="flex justify-between items-start relative z-10">
+          <div class="flex items-center gap-5">
+            <div class="avatar" style="width:72px;height:72px;font-size:26px;border-radius:18px;background:${student.color}20;color:${student.color};border:2px solid ${student.color}50">
+              ${ini(student.name)}
+            </div>
+            <div>
+              <h1 class="text-3xl font-bold tracking-tight">Hola, ${student.name.split(' ')[0]}</h1>
+              <div class="flex items-center gap-3 mt-1 flex-wrap">
+                ${lvlBadge(student.level)}
+                <span class="prof-tag" style="background:${student.color}15;color:${student.color}"><i class="fa-solid fa-bullseye" style="font-size:9px"></i> ${student.goal}</span>
+                <span class="text-xs" style="color:var(--fg-muted)">Entrenando desde ${fmtShort(student.startDate)}</span>
+              </div>
+            </div>
+          </div>
+          <button id="studentLogout" class="btn-d btn-sm"><i class="fa-solid fa-sign-out-alt"></i> Salir</button>
+        </div>
+      </div>
+
+      <!-- Estadísticas Rápidas -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="stat teal">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:var(--accent-glow);color:var(--accent)"><i class="fa-solid fa-fire"></i></div>
+            <div><p class="text-xs" style="color:var(--fg-muted)">Sesiones</p><p class="text-2xl font-bold">${totalSessions}</p></div>
+          </div>
+        </div>
+        <div class="stat green">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(63,185,80,0.1);color:var(--success)"><i class="fa-solid fa-clock"></i></div>
+            <div><p class="text-xs" style="color:var(--fg-muted)">Minutos</p><p class="text-2xl font-bold">${totalMinutes}</p></div>
+          </div>
+        </div>
+        <div class="stat yellow">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(240,180,41,0.1);color:var(--warn)"><i class="fa-solid fa-bolt"></i></div>
+            <div><p class="text-xs" style="color:var(--fg-muted)">RPE Prom.</p><p class="text-2xl font-bold">${avgRpe}</p></div>
+          </div>
+        </div>
+        <div class="stat blue">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(88,166,255,0.1);color:var(--info)"><i class="fa-solid fa-comment-dots"></i></div>
+            <div><p class="text-xs" style="color:var(--fg-muted)">Notas Coach</p><p class="text-2xl font-bold">${totalNotes}</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráficos -->
+      ${totalSessions > 0 ? `
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8">
+        <div class="card lg:col-span-2">
+          <h3 class="text-base font-semibold mb-4"><i class="fa-solid fa-chart-pie" style="color:var(--accent);margin-right:6px"></i> Distribución</h3>
+          <div style="position:relative;height:240px"><canvas id="studentDoughnut"></canvas></div>
+        </div>
+        <div class="card lg:col-span-3">
+          <h3 class="text-base font-semibold mb-4"><i class="fa-solid fa-chart-line" style="color:var(--warn);margin-right:6px"></i> Evolución Reciente</h3>
+          <div style="position:relative;height:240px"><canvas id="studentMixed"></canvas></div>
+        </div>
+      </div>
+      ` : `
+      <div class="empty-state mb-8">
+        <i class="fa-solid fa-table-tennis-paddle-ball"></i>
+        <p class="text-lg font-semibold mb-2">Aún no tienes sesiones registradas</p>
+        <p class="text-sm" style="color:var(--fg-muted)">Tu entrenador irá registrando tus progresos aquí.</p>
+      </div>
+      `}
+
+      <!-- Línea de Tiempo y Notas -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        
+        <!-- Feed de Sesiones -->
+        <div class="lg:col-span-3">
+          <h3 class="text-lg font-semibold mb-4"><i class="fa-solid fa-timeline" style="color:var(--court);margin-right:6px"></i> Actividad Reciente</h3>
+          ${recentWorkouts.length ? `
+          <div class="flex flex-col">
+            ${recentWorkouts.map(w => `
+            <div class="student-timeline-item">
+              <div class="student-timeline-icon" style="background:${typeColor(w.type)}20;color:${typeColor(w.type)}">
+                <i class="fa-solid ${typeIcon(w.type)}"></i>
+              </div>
+              <div class="flex-1 card" style="padding:16px;margin-bottom:0">
+                <div class="flex justify-between items-start mb-2">
+                  <div>
+                    <p class="font-semibold">${w.type}</p>
+                    <p class="text-xs" style="color:var(--fg-muted)">${fmt(w.date)}</p>
+                  </div>
+                  <span class="badge" style="background:${intCol(w.intensity)}15;color:${intCol(w.intensity)}">${w.intensity}</span>
+                </div>
+                <p class="text-sm mb-2" style="color:var(--fg-muted)">${w.exercises}</p>
+                <div class="flex gap-4 text-xs font-semibold" style="color:var(--fg-muted)">
+                  <span><i class="fa-solid fa-clock" style="margin-right:4px"></i>${w.duration} min</span>
+                  <span style="color:${w.rpe>=8?'var(--danger)':w.rpe>=6?'var(--warn)':'var(--success)'}"><i class="fa-solid fa-bolt" style="margin-right:4px"></i>RPE ${w.rpe}</span>
+                </div>
+              </div>
+            </div>
+            `).join('')}
+          </div>
+          ` : `<p class="text-sm" style="color:var(--fg-muted)">Sin actividad reciente.</p>`}
+        </div>
+
+        <!-- Notas del Entrenador -->
+        <div class="lg:col-span-2">
+          <h3 class="text-lg font-semibold mb-4"><i class="fa-solid fa-comment-dots" style="color:var(--info);margin-right:6px"></i> Notas del Entrenador</h3>
+          ${student.notes.length ? `
+          <div class="flex flex-col gap-4">
+            ${student.notes.slice().reverse().slice(0, 5).map(n => `
+            <div class="coach-bubble">
+              <p class="text-sm leading-relaxed mb-2">${n.text}</p>
+              <p class="text-xs font-medium" style="color:var(--accent)"><i class="fa-regular fa-calendar" style="font-size:10px;margin-right:4px"></i>${fmt(n.date)}</p>
+            </div>
+            `).join('')}
+          </div>
+          ` : `<div class="card text-center py-8"><i class="fa-solid fa-comment-slash text-2xl mb-2" style="color:var(--fg-muted);opacity:0.4"></i><p class="text-sm" style="color:var(--fg-muted)">Sin notas aún.</p></div>`}
+        </div>
+
+      </div>
+    </div>
+  `;
+
+  // Inicializar Gráficos
+  if (totalSessions > 0) {
+    const typeColors = { Pista:'#00c9a7', Fuerza:'#f0b429', Cardio:'#f85149', Movilidad:'#58a6ff', 'Precompetición':'#c084fc' };
+    studentCharts.doughnut = new Chart(document.getElementById('studentDoughnut'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(typeCounts),
+        datasets: [{ data: Object.values(typeCounts), backgroundColor: Object.keys(typeCounts).map(t => typeColors[t] || '#7d8a9a'), borderColor: '#1c2333', borderWidth: 3 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { color: '#7d8a9a', font: { family: 'DM Sans', size: 12 }, usePointStyle: true, pointStyle: 'circle', padding: 12 } } } }
+    });
+
+    studentCharts.mixed = new Chart(document.getElementById('studentMixed'), {
+      type: 'bar',
+      data: {
+        labels: chartWorkouts.map(w => fmtShort(w.date)),
+        datasets: [
+          { label: 'Duración (min)', data: chartWorkouts.map(w => w.duration), backgroundColor: 'rgba(0, 201, 167, 0.3)', borderColor: '#00c9a7', borderWidth: 1, borderRadius: 4, order: 2 },
+          { label: 'RPE (Esfuerzo)', data: chartWorkouts.map(w => w.rpe), type: 'line', borderColor: '#f0b429', backgroundColor: 'rgba(240, 180, 41, 0.1)', tension: 0.3, fill: true, pointBackgroundColor: '#f0b429', order: 1 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, grid: { color: '#2a3444' }, ticks: { color: '#7d8a9a' } }, x: { grid: { display: false }, ticks: { color: '#7d8a9a' } } },
+        plugins: { legend: { labels: { color: '#7d8a9a', font: { family: 'DM Sans' }, usePointStyle: true } } }
+      }
+    });
+  }
+
+  document.getElementById('studentLogout')?.addEventListener('click', () => logout());
+}
+
+// ==================== AUTH VIEWS ====================
+function renderLogin(){const root=$('appRoot');root.innerHTML=`<div class="login-container"><div class="card w-full max-w-md"><div class="text-center mb-8"><div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-3" style="background:var(--accent-glow);border:1px solid rgba(0,201,167,0.3)"><i class="fa-solid fa-table-tennis-paddle-ball text-2xl" style="color:var(--accent)"></i></div><h2 class="text-2xl font-bold">Bee-PadelPro</h2></div><div class="flex gap-2 mb-6"><button id="tabLogin" class="flex-1 py-2 rounded-lg font-semibold cursor-pointer" style="background:var(--accent);color:#0d1117">Iniciar Sesión</button><button id="tabRegistro" class="flex-1 py-2 rounded-lg cursor-pointer" style="background:var(--card);color:var(--fg-muted)">Registrarse</button></div><div id="authFormContainer"></div></div></div><div class="toast-c" id="TC"></div>`;let activeTab='login';function updateForm(){const c=$('authFormContainer');if(activeTab==='login'){c.innerHTML=`<div class="flex flex-col gap-4"><div><label class="text-xs font-semibold block mb-1">Email</label><input type="email" id="loginEmail" class="inp" placeholder="tu@email.com"></div><div><label class="text-xs font-semibold block mb-1">Contraseña</label><input type="password" id="loginPass" class="inp" placeholder="********"></div><button id="doLogin" class="btn-p w-full justify-center mt-2">Ingresar</button></div>`;document.getElementById('doLogin')?.addEventListener('click',async()=>{const email=document.getElementById('loginEmail').value.trim(),pass=document.getElementById('loginPass').value;if(!email||!pass){toast("Completa los campos","err");return}setLoading('doLogin',true);const res=await login(email,pass);setLoading('doLogin',false);if(!res.success)toast(res.message,"err")})}else{c.innerHTML=`<div class="flex flex-col gap-3"><div><label class="text-xs font-semibold block mb-1">Nombre</label><input type="text" id="regName" class="inp"></div><div><label class="text-xs font-semibold block mb-1">Email</label><input type="email" id="regEmail" class="inp"></div><div><label class="text-xs font-semibold block mb-1">Contraseña (mínimo 6)</label><input type="password" id="regPass" class="inp"></div><div><label class="text-xs font-semibold block mb-1">Rol</label><select id="regRole" class="inp"><option value="alumno">Alumno</option><option value="entrenador">Entrenador</option></select></div><div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-semibold block mb-1">Edad</label><input type="number" id="regAge" class="inp" value="25"></div><div><label class="text-xs font-semibold block mb-1">Nivel</label><select id="regLevel" class="inp"><option>Principiante</option><option selected>Intermedio</option><option>Avanzado</option></select></div></div><div><label class="text-xs font-semibold block mb-1">Objetivo</label><select id="regGoal" class="inp"><option>Mejora de golpeo</option><option>Competición</option><option>Preparación física</option></select></div><button id="doRegister" class="btn-p w-full justify-center mt-2">Registrarse</button></div>`;document.getElementById('doRegister')?.addEventListener('click',async()=>{const name=document.getElementById('regName').value.trim(),email=document.getElementById('regEmail').value.trim(),pass=document.getElementById('regPass').value,role=document.getElementById('regRole').value;if(!name||!email||!pass){toast("Datos incompletos","err");return}setLoading('doRegister',true);const res=await registerStudent(email,pass,name,parseInt(document.getElementById('regAge').value)||25,null,document.getElementById('regLevel').value,document.getElementById('regGoal').value,role);setLoading('doRegister',false);if(res.success){toast(res.message,"inf");activeTab='login';updateForm();document.getElementById('tabLogin').click()}else{toast(res.message,"err")}})}}document.getElementById('tabLogin').addEventListener('click',()=>{activeTab='login';document.getElementById('tabLogin').style.background='var(--accent)';document.getElementById('tabLogin').style.color='#0d1117';document.getElementById('tabRegistro').style.background='var(--card)';document.getElementById('tabRegistro').style.color='var(--fg-muted)';updateForm()});document.getElementById('tabRegistro').addEventListener('click',()=>{activeTab='registro';document.getElementById('tabRegistro').style.background='var(--accent)';document.getElementById('tabRegistro').style.color='#0d1117';document.getElementById('tabLogin').style.background='var(--card)';document.getElementById('tabLogin').style.color='var(--fg-muted)';updateForm()});updateForm()}
+
+function renderCoachFull(){const root=$('appRoot');root.innerHTML=`<div class="bg-atmo"></div><div class="toast-c" id="TC"></div><aside class="sidebar" id="SB"><div class="p-6 pb-4"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center logo-glow" style="background:var(--accent-glow);border:1px solid rgba(0,201,167,0.3)"><i class="fa-solid fa-table-tennis-paddle-ball" style="color:var(--accent);font-size:16px"></i></div><div><h1 class="text-lg font-bold tracking-tight">Bee-PadelPro</h1><p class="text-xs" style="color:var(--fg-muted)">Coach Dashboard</p></div></div></div><div class="accent-ln mx-6 mb-4"></div><nav id="NAV"></nav><div class="absolute bottom-0 left-0 right-0 p-5 border-t" style="border-color:var(--border)"><div class="flex items-center gap-3"><div class="avatar" style="background:linear-gradient(135deg,var(--accent),var(--court));color:#0d1117">${currentUser?.name?.substring(0,2).toUpperCase()||'EN'}</div><div><p class="text-sm font-semibold">${currentUser?.name||'Entrenador'}</p><button id="logoutBtnSide" class="text-xs mt-1" style="color:var(--danger)"><i class="fa-solid fa-sign-out-alt"></i> Cerrar sesión</button></div></div></div></aside><button class="mob-btn fixed top-4 left-4 z-50 w-10 h-10 rounded-xl items-center justify-center" style="background:var(--card);border:1px solid var(--border);color:var(--fg)" onclick="document.getElementById('SB').classList.toggle('open')"><i class="fa-solid fa-bars"></i></button><main class="main" id="MC"></main><div class="modal-bg" id="MO" onclick="if(event.target===this)closeModal()"><div class="modal-box" id="MB"></div></div>`;window.closeModal=closeModal;window.openModal=openModal;window.toast=toast;buildNav();go('dashboard');document.getElementById('logoutBtnSide')?.addEventListener('click',()=>logout())}
+
+// ==================== INICIALIZACIÓN SEGURO ====================
+async function initApp() {
+  if(!supabaseClient) { $('appRoot').innerHTML=`<div class="login-container"><div class="card w-full max-w-md text-center"><h2 class="text-xl font-bold mb-4" style="color:var(--danger)">Error</h2><p class="text-sm" style="color:var(--fg-muted)">Faltan las credenciales de Supabase.</p></div></div>`; return; }
+  $('appRoot').innerHTML=`<div class="login-container"><div class="loader"></div></div><div class="toast-c" id="TC"></div>`;
+
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session && session.user) {
+      await syncData();
+      currentUser = mapSupabaseUser(session);
+      if (currentUser && currentUser.role === 'alumno' && !currentUser.studentId) {
+        const s = D.students.find(st => st.email === currentUser.email);
+        if (s) currentUser.studentId = s.id;
+        else { await supabaseClient.auth.signOut(); return; }
+      }
+      if (currentUser && currentUser.role === 'entrenador') renderCoachFull();
+      else if (currentUser && currentUser.role === 'alumno') renderStudentDashboard();
+      else renderLogin();
+    } else { renderLogin(); }
+  } catch (error) { console.error("Init Error:", error); toast("Error al conectar", "err"); renderLogin(); }
+
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      await syncData(); currentUser = mapSupabaseUser(session);
+      if (currentUser && currentUser.role === 'alumno' && !currentUser.studentId) { const s = D.students.find(st => st.email === currentUser.email); if (s) currentUser.studentId = s.id; }
+      if (currentUser && currentUser.role === 'entrenador') renderCoachFull();
+      else if (currentUser && currentUser.role === 'alumno') renderStudentDashboard();
+    } else if (event === 'SIGNED_OUT') { currentUser = null; D.students = []; renderLogin(); }
+  });
+}
+
+initApp();
+</script>
+</body>
+</html>
